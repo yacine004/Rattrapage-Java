@@ -1,0 +1,89 @@
+====================================================================
+EXERCICE 5 — ARCHITECTURE & QUESTIONS THÉORIQUES
+====================================================================
+
+5.1 — SCHÉMA D'ARCHITECTURE EN COUCHES
+====================================================================
+
+┌─────────────────────────────────────────────────────────────┐
+│          COUCHE PRÉSENTATION — presentation/Main.java        │
+│  Rôle : Interagir avec l'utilisateur (menus, Scanner)        │
+│  Ne contient AUCUNE logique métier ni accès aux données.     │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ appelle
+┌──────────────────────────▼──────────────────────────────────┐
+│          COUCHE SERVICE — service/EmployeService.java        │
+│  Rôle : Contenir toute la logique métier (validations,       │
+│  calculs, règles de gestion). Orchestre les opérations.      │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ appelle
+┌──────────────────────────▼──────────────────────────────────┐
+│        COUCHE DÉPÔT — repository/EmployeRepository.java      │
+│  Rôle : Gérer le stockage et la récupération des données.    │
+│  (ici en mémoire, en prod = base de données PostgreSQL)      │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ utilise
+┌──────────────────────────▼──────────────────────────────────┐
+│              COUCHE MODÈLE — model/Employe.java              │
+│  Rôle : Représenter les données d'un employé et les          │
+│  calculs qui lui sont propres (ex: calculerSalaireNet).      │
+└─────────────────────────────────────────────────────────────┘
+
+
+====================================================================
+5.2 — RÉPONSES AUX QUESTIONS
+====================================================================
+
+QUESTION 1 :
+Pourquoi Main ne doit-il pas contenir de logique métier ?
+
+Réponse :
+La couche Main (présentation) est chargée d'une seule responsabilité :
+communiquer avec l'utilisateur. Si on y met de la logique métier, le
+code devient difficile à maintenir, à tester et à faire évoluer.
+
+Exemple tiré du sujet : la validation "le matricule ne doit pas être
+vide" se trouve dans EmployeService.inscrireEmploye(), pas dans Main.
+Ainsi, si demain on crée une interface web ou une API REST, la règle
+de validation reste dans le service — on change uniquement la couche
+présentation sans risquer de perdre ou de dupliquer une règle métier.
+
+--------------------------------------------------------------------
+
+QUESTION 2 :
+Quelle est la différence entre le service et le repository ?
+
+Réponse :
+- Le REPOSITORY ne sait que stocker et récupérer des données.
+  Il ne pose aucune question sur leur validité ou leur sens métier.
+  Ex : ajouter(employe) insère simplement l'employé dans la liste.
+
+- Le SERVICE contient les règles de gestion et décide quoi faire.
+  Il appelle le repository uniquement si les règles sont respectées.
+  Ex : inscrireEmploye() vérifie d'abord que le matricule est unique,
+  que le salaire est positif, etc. — puis appelle repository.ajouter().
+
+On ajoute une vérification dans le SERVICE (et non le repository)
+quand la règle concerne le sens métier des données : par exemple,
+"un matricule ne doit pas être en doublon" est une règle RH, pas
+une contrainte de stockage. Le repository n'a pas à savoir ça.
+
+--------------------------------------------------------------------
+
+QUESTION 3 :
+Que se passerait-il si deux employés avaient le même matricule ?
+Comment le service empêche-t-il ce problème ?
+
+Réponse :
+Si deux employés avaient le même matricule, la méthode
+rechercherParMatricule() retournerait toujours le premier trouvé,
+rendant le second inaccessible et créant une incohérence des données.
+On ne pourrait plus identifier un employé de manière fiable.
+
+La couche service règle ce problème dans inscrireEmploye() :
+avant toute création, elle appelle repository.rechercherParMatricule()
+pour vérifier si le matricule existe déjà. Si oui, elle affiche un
+message d'erreur et stoppe l'opération (return) sans rien enregistrer.
+L'employé n'est créé que si le matricule est garanti unique.
+
+====================================================================
